@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>RAG Teaching Assistant</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #111118;
+    --border: #1e1e2e;
+    --accent: #7c3aed;
+    --accent2: #06b6d4;
+    --text: #e2e8f0;
+    --muted: #64748b;
+    --success: #22c55e;
+    --error: #ef4444;
+    --warn: #f59e0b;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Animated background grid */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(var(--border) 1px, transparent 1px),
+      linear-gradient(90deg, var(--border) 1px, transparent 1px);
+    background-size: 40px 40px;
+    opacity: 0.4;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  header {
+    position: relative;
+    z-index: 1;
+    padding: 24px 32px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    background: rgba(10,10,15,0.8);
+    backdrop-filter: blur(10px);
+  }
+
+  .logo {
+    width: 40px;
+    height: 40px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    flex-shrink: 0;
+  }
+
+  header h1 {
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+  }
+
+  header h1 span { color: var(--accent2); }
+
+  .status-pill {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 6px 14px;
+    font-size: 12px;
+    font-family: 'Space Mono', monospace;
+    color: var(--muted);
+  }
+
+  .status-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--muted);
+    transition: background 0.3s;
+  }
+  .status-dot.active { background: var(--success); box-shadow: 0 0 8px var(--success); }
+  .status-dot.busy { background: var(--warn); box-shadow: 0 0 8px var(--warn); animation: pulse 1s infinite; }
+
+  @keyframes pulse { 0%,100%{opacity:1}50%{opacity:0.5} }
+
+  main {
+    position: relative;
+    z-index: 1;
+    flex: 1;
+    display: grid;
+    grid-template-columns: 340px 1fr;
+    gap: 0;
+    max-height: calc(100vh - 81px);
+  }
+
+  /* ---- LEFT PANEL ---- */
+  .left-panel {
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    background: rgba(17,17,24,0.6);
+    backdrop-filter: blur(10px);
+  }
+
+  .panel-section {
+    padding: 20px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .panel-section h2 {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .panel-section h2::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* Stats row */
+  .stats-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+
+  .stat-card {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+  }
+
+  .stat-card .num {
+    font-family: 'Space Mono', monospace;
+    font-size: 26px;
+    font-weight: 700;
+    color: var(--accent2);
+    line-height: 1;
+  }
+
+  .stat-card .label {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 4px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+
+  /* Drop Zone */
+  .drop-zone {
+    border: 2px dashed var(--border);
+    border-radius: 12px;
+    padding: 28px 16px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    background: var(--bg);
+    position: relative;
+  }
+
+  .drop-zone:hover, .drop-zone.dragover {
+    border-color: var(--accent);
+    background: rgba(124,58,237,0.05);
+  }
+
+  .drop-zone input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+    width: 100%;
+    height: 100%;
+  }
+
+  .drop-zone .icon { font-size: 28px; margin-bottom: 8px; }
+  .drop-zone p { font-size: 13px; color: var(--muted); line-height: 1.5; }
+  .drop-zone strong { color: var(--text); }
+
+  .file-list {
+    margin-top: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 140px;
+    overflow-y: auto;
+  }
+
+  .file-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 12px;
+    font-family: 'Space Mono', monospace;
+    color: var(--muted);
+    animation: slideIn 0.2s ease;
+  }
+
+  @keyframes slideIn { from{opacity:0;transform:translateY(-6px)} to{opacity:1;transform:none} }
+
+  .file-item .fi-icon { color: var(--accent2); font-size: 14px; }
+  .file-item .fi-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* Buttons */
+  .btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    padding: 11px 16px;
+    border-radius: 10px;
+    border: none;
+    font-family: 'Syne', sans-serif;
+    font-weight: 600;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.15s;
+    letter-spacing: 0.3px;
+  }
+
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .btn-primary {
+    background: linear-gradient(135deg, var(--accent), #5b21b6);
+    color: #fff;
+    box-shadow: 0 4px 20px rgba(124,58,237,0.3);
+  }
+  .btn-primary:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 6px 24px rgba(124,58,237,0.4); }
+
+  .btn-outline {
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--border);
+  }
+  .btn-outline:hover:not(:disabled) { border-color: var(--muted); color: var(--text); }
+
+  .btn-danger {
+    background: transparent;
+    color: var(--error);
+    border: 1px solid rgba(239,68,68,0.3);
+    font-size: 12px;
+  }
+  .btn-danger:hover:not(:disabled) { background: rgba(239,68,68,0.08); }
+
+  .btn-group { display: flex; flex-direction: column; gap: 8px; }
+
+  /* Progress bar */
+  .progress-wrap {
+    display: none;
+    margin-top: 12px;
+  }
+  .progress-wrap.show { display: block; }
+  .progress-label { font-size: 11px; color: var(--muted); margin-bottom: 6px; font-family: 'Space Mono', monospace; }
+  .progress-bar {
+    height: 4px;
+    background: var(--border);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    border-radius: 2px;
+    animation: indeterminate 1.5s infinite;
+    width: 40%;
+  }
+  @keyframes indeterminate { 0%{transform:translateX(-100%)} 100%{transform:translateX(350%)} }
+
+  /* ---- RIGHT PANEL ---- */
+  .right-panel {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* Question area */
+  .question-area {
+    padding: 20px 24px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(17,17,24,0.4);
+  }
+
+  .question-area h2 {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 12px;
+  }
+
+  .question-input-wrap {
+    display: flex;
+    gap: 10px;
+    align-items: stretch;
+  }
+
+  .question-input-wrap input {
+    flex: 1;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 16px;
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    font-size: 14px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  .question-input-wrap input:focus { border-color: var(--accent); }
+  .question-input-wrap input::placeholder { color: var(--muted); }
+
+  .btn-ask {
+    background: linear-gradient(135deg, var(--accent2), #0891b2);
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    padding: 0 22px;
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.15s;
+    white-space: nowrap;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    box-shadow: 0 4px 20px rgba(6,182,212,0.25);
+  }
+  .btn-ask:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 6px 24px rgba(6,182,212,0.35); }
+  .btn-ask:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  /* Response */
+  .response-area {
+    padding: 20px 24px;
+    border-bottom: 1px solid var(--border);
+    min-height: 160px;
+    max-height: 220px;
+    overflow-y: auto;
+    background: rgba(17,17,24,0.2);
+  }
+
+  .response-area h2 {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 12px;
+  }
+
+  .response-content {
+    font-size: 14px;
+    line-height: 1.7;
+    color: var(--text);
+    white-space: pre-wrap;
+  }
+
+  .response-content.placeholder { color: var(--muted); font-style: italic; }
+  .response-content.thinking {
+    color: var(--accent2);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .thinking-dots span {
+    display: inline-block;
+    width: 6px; height: 6px;
+    background: var(--accent2);
+    border-radius: 50%;
+    animation: blink 1.2s infinite;
+  }
+  .thinking-dots span:nth-child(2) { animation-delay: 0.2s; }
+  .thinking-dots span:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes blink { 0%,100%{opacity:0.2}50%{opacity:1} }
+
+  /* Terminal */
+  .terminal-area {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .terminal-header {
+    padding: 10px 24px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(17,17,24,0.6);
+  }
+
+  .terminal-dots { display: flex; gap: 6px; }
+  .terminal-dots span {
+    width: 10px; height: 10px; border-radius: 50%;
+  }
+  .terminal-dots span:nth-child(1) { background: #ff5f57; }
+  .terminal-dots span:nth-child(2) { background: #ffbd2e; }
+  .terminal-dots span:nth-child(3) { background: #28c840; }
+
+  .terminal-title {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .btn-clear-term {
+    margin-left: auto;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 4px 10px;
+    font-size: 11px;
+    font-family: 'Space Mono', monospace;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .btn-clear-term:hover { border-color: var(--muted); color: var(--text); }
+
+  #terminal {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px 24px;
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    line-height: 1.7;
+    background: #050508;
+    color: #4ade80;
+  }
+
+  #terminal .line { display: block; word-break: break-word; }
+  #terminal .line.info { color: #4ade80; }
+  #terminal .line.warn { color: #fbbf24; }
+  #terminal .line.error { color: #f87171; }
+  #terminal .line.success { color: #86efac; }
+  #terminal .line.header { color: #a78bfa; }
+  #terminal .line.status { color: #38bdf8; font-weight: 700; }
+
+  /* Scrollbar styling */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">🎓</div>
+  <h1>RAG <span>Teaching</span> Assistant</h1>
+  <div class="status-pill">
+    <div class="status-dot" id="statusDot"></div>
+    <span id="statusText">Checking...</span>
+  </div>
+</header>
+
+<main>
+  <!-- LEFT PANEL -->
+  <div class="left-panel">
+
+    <!-- Stats -->
+    <div class="panel-section">
+      <h2>Overview</h2>
+      <div class="stats-row">
+        <div class="stat-card">
+          <div class="num" id="videoCount">0</div>
+          <div class="label">Videos</div>
+        </div>
+        <div class="stat-card">
+          <div class="num" id="chunkCount">0</div>
+          <div class="label">Chunks</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Upload -->
+    <div class="panel-section">
+      <h2>Upload Videos</h2>
+      <div class="drop-zone" id="dropZone">
+        <input type="file" id="fileInput" multiple accept=".mp4,.avi,.mkv,.mov"/>
+        <div class="icon">📁</div>
+        <p><strong>Click or drag</strong> video files here<br/>MP4, AVI, MKV, MOV</p>
+      </div>
+      <div class="file-list" id="fileList"></div>
+    </div>
+
+    <!-- Process -->
+    <div class="panel-section">
+      <h2>Process</h2>
+      <div class="btn-group">
+        <button class="btn btn-primary" id="processBtn" onclick="processVideos()">
+          ▶ Process Videos
+        </button>
+        <div class="progress-wrap" id="progressWrap">
+          <div class="progress-label" id="progressLabel">Processing...</div>
+          <div class="progress-bar"><div class="progress-fill"></div></div>
+        </div>
+        <button class="btn btn-danger" onclick="clearAll()">
+          ✕ Clear All Data
+        </button>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- RIGHT PANEL -->
+  <div class="right-panel">
+
+    <!-- Question -->
+    <div class="question-area">
+      <h2>Ask a Question</h2>
+      <div class="question-input-wrap">
+        <input type="text" id="questionInput" placeholder="Ask anything about your videos…" onkeydown="if(event.key==='Enter') askQuestion()"/>
+        <button class="btn-ask" id="askBtn" onclick="askQuestion()">
+          Ask ↵
+        </button>
+      </div>
+    </div>
+
+    <!-- Response -->
+    <div class="response-area">
+      <h2>Response</h2>
+      <div class="response-content placeholder" id="responseContent">
+        Ask a question above to get an answer from your video content.
+      </div>
+    </div>
+
+    <!-- Terminal -->
+    <div class="terminal-area">
+      <div class="terminal-header">
+        <div class="terminal-dots">
+          <span></span><span></span><span></span>
+        </div>
+        <span class="terminal-title">Terminal Output</span>
+        <button class="btn-clear-term" onclick="clearTerminal()">Clear</button>
+      </div>
+      <div id="terminal"></div>
+    </div>
+
+  </div>
+</main>
+
+<script>
+  let eventSource = null;
+
+  // ---- Status polling ----
+  async function refreshStatus() {
+    try {
+      const r = await fetch('/status');
+      const d = await r.json();
+      document.getElementById('videoCount').textContent = d.videos;
+      document.getElementById('chunkCount').textContent = d.chunks;
+
+      const dot = document.getElementById('statusDot');
+      const txt = document.getElementById('statusText');
+      if (d.processing) {
+        dot.className = 'status-dot busy';
+        txt.textContent = 'Processing…';
+      } else if (d.chunks > 0) {
+        dot.className = 'status-dot active';
+        txt.textContent = `${d.chunks} chunks ready`;
+      } else {
+        dot.className = 'status-dot';
+        txt.textContent = `${d.videos} video(s) loaded`;
+      }
+    } catch(e) {}
+  }
+
+  setInterval(refreshStatus, 3000);
+  refreshStatus();
+
+  // ---- File Upload ----
+  const dropZone = document.getElementById('dropZone');
+  const fileInput = document.getElementById('fileInput');
+
+  dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+  dropZone.addEventListener('drop', e => {
+    e.preventDefault();
+    dropZone.classList.remove('dragover');
+    uploadFiles(e.dataTransfer.files);
+  });
+
+  fileInput.addEventListener('change', () => uploadFiles(fileInput.files));
+
+  async function uploadFiles(files) {
+    if (!files.length) return;
+    const fd = new FormData();
+    for (const f of files) fd.append('videos', f);
+
+    const r = await fetch('/upload', { method: 'POST', body: fd });
+    const d = await r.json();
+
+    const list = document.getElementById('fileList');
+    for (const name of d.uploaded) {
+      const el = document.createElement('div');
+      el.className = 'file-item';
+      el.innerHTML = `<span class="fi-icon">🎬</span><span class="fi-name">${name}</span>`;
+      list.appendChild(el);
+    }
+    refreshStatus();
+    logLine(`Uploaded: ${d.uploaded.join(', ')}`, 'success');
+  }
+
+  // ---- Process ----
+  async function processVideos() {
+    const btn = document.getElementById('processBtn');
+    btn.disabled = true;
+
+    const r = await fetch('/process', { method: 'POST' });
+    if (!r.ok) {
+      const d = await r.json();
+      alert(d.error || 'Error starting process');
+      btn.disabled = false;
+      return;
+    }
+
+    document.getElementById('progressWrap').classList.add('show');
+    startLogStream();
+  }
+
+  function startLogStream() {
+    if (eventSource) { eventSource.close(); }
+    eventSource = new EventSource('/logs');
+    eventSource.onmessage = e => {
+      const data = JSON.parse(e.data);
+      const line = data.line;
+      if (line === 'HEARTBEAT') return;
+      if (line === 'DONE') {
+        eventSource.close();
+        eventSource = null;
+        document.getElementById('processBtn').disabled = false;
+        document.getElementById('progressWrap').classList.remove('show');
+        refreshStatus();
+        return;
+      }
+      if (line.startsWith('STATUS:')) {
+        document.getElementById('progressLabel').textContent = line.slice(7);
+        return;
+      }
+      const cls = line.startsWith('=') ? 'header'
+                : line.includes('[SUCCESS]') ? 'success'
+                : line.toLowerCase().includes('error') ? 'error'
+                : line.toLowerCase().includes('warn') ? 'warn'
+                : 'info';
+      logLine(line, cls);
+    };
+    eventSource.onerror = () => { eventSource.close(); eventSource = null; };
+  }
+
+  // ---- Ask Question ----
+  async function askQuestion() {
+    const input = document.getElementById('questionInput');
+    const q = input.value.trim();
+    if (!q) return;
+
+    const btn = document.getElementById('askBtn');
+    btn.disabled = true;
+
+    const resp = document.getElementById('responseContent');
+    resp.className = 'response-content thinking';
+    resp.innerHTML = `Thinking <div class="thinking-dots"><span></span><span></span><span></span></div>`;
+
+    logLine(`\nQuestion: ${q}`, 'status');
+
+    try {
+      const r = await fetch('/ask', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question: q })
+      });
+      const d = await r.json();
+      if (d.error) {
+        resp.className = 'response-content';
+        resp.style.color = 'var(--error)';
+        resp.textContent = `Error: ${d.error}`;
+        logLine(`Error: ${d.error}`, 'error');
+      } else {
+        resp.className = 'response-content';
+        resp.style.color = '';
+        resp.textContent = d.response;
+        logLine('Response received.', 'success');
+      }
+    } catch(e) {
+      resp.className = 'response-content';
+      resp.textContent = `Network error: ${e.message}`;
+    }
+
+    btn.disabled = false;
+    input.value = '';
+  }
+
+  // ---- Clear All ----
+  async function clearAll() {
+    if (!confirm('Clear all videos, audio, and embeddings?')) return;
+    await fetch('/clear', { method: 'POST' });
+    document.getElementById('fileList').innerHTML = '';
+    document.getElementById('responseContent').className = 'response-content placeholder';
+    document.getElementById('responseContent').textContent = 'Ask a question above to get an answer from your video content.';
+    document.getElementById('responseContent').style.color = '';
+    clearTerminal();
+    refreshStatus();
+    logLine('All data cleared.', 'warn');
+  }
+
+  // ---- Terminal ----
+  function logLine(text, cls = 'info') {
+    const t = document.getElementById('terminal');
+    const span = document.createElement('span');
+    span.className = `line ${cls}`;
+    span.textContent = text;
+    t.appendChild(span);
+    t.appendChild(document.createTextNode('\n'));
+    t.scrollTop = t.scrollHeight;
+  }
+
+  function clearTerminal() {
+    document.getElementById('terminal').innerHTML = '';
+  }
+
+  // Startup log
+  logLine('RAG Teaching Assistant ready.', 'success');
+  logLine('Upload videos, then click Process Videos to index them.', 'info');
+</script>
+</body>
+</html>

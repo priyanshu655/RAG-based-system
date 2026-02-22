@@ -1,0 +1,42 @@
+{
+  "text": "I don't get a heart, but I get a chance to continue with my work. You just need to be fighting. This is a split. I have never been successful in one exam. You can try one day. Maybe you are not good at it. You can try one day. The starting process is very difficult. I have to come to the police station. I have to go to the police station. I have to go to the police station. I have to go to the police station. I have to stay in the police station. Will you drive once and use your guidance? You have to be in the rain and it can get serious. You have to apply sunblock to the city and get anywhere to the 0-ların zone. I have an appointment with contracts that will help me improve and definitely help me. I bhahaha!! Thank you, sir. The next ep is also called as PRAKGAM search and symmetrical Spaß. Next episode, I learned how to enforce my obligation and where to depict the current electricity.",
+  "segments": [
+    {
+      "id": 0,
+      "seek": 0,
+      "start": 0.0,
+      "end": 4.0,
+      "text": "I don't get a heart, but I get a chance to continue with my work.",
+      "tokens": [50364, 286, 500, 380, 483, 257, 1917, 11, 457, 286, 483, 257, 2931, 281, 2354, 365, 452, 589, 13, 50564],
+      "temperature": 0.0,
+      "avg_logprob": -0.9127691255198965,
+      "compression_ratio": 2.15311004784689,
+      "no_speech_prob": 0.37492483854293823
+    },
+    {
+      "id": 1,
+      "seek": 0,
+      "start": 4.0,
+      "end": 6.0,
+      "text": "You just need to be fighting.",
+      "tokens": [50564, 509, 445, 643, 281, 312, 5237, 13, 50664],
+      "temperature": 0.0,
+      "avg_logprob": -0.9127691255198965,
+      "compression_ratio": 2.15311004784689,
+      "no_speech_prob": 0.37492483854293823
+    },
+    {
+      "id": 2,
+      "seek": 0,
+      "start": 6.0,
+      "end": 8.0,
+      "text": "This is a split.",
+      "tokens": [50664, 639, 307, 257, 7472, 13, 50764],
+      "temperature": 0.0,
+      "avg_logprob": -0.9127691255198965,
+      "compression_ratio": 2.15311004784689,
+      "no_speech_prob": 0.37492483854293823
+    }
+  ],
+  "language": "hi"
+}
